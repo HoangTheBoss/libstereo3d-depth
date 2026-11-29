@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "feature/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libstereo3d-depth-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-heuristic:
+    name: Linux (Ubuntu heuristic-CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DSTEREO3D_DEPTH_ENABLE_NCNN=OFF
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -V
+
+  linux-ncnn:
+    name: Linux (Arch ncnn-Vulkan)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    timeout-minutes: 20
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syy --disable-download-timeout --noconfirm archlinux-keyring
+          pacman -Syu --disable-download-timeout --needed --noconfirm \
+            base-devel cmake ninja gcc git ncnn vulkan-headers vulkan-icd-loader
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -G Ninja -DSTEREO3D_DEPTH_ENABLE_NCNN=ON
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -V
+
+  windows-msvc:
+    name: Windows (MSVC heuristic-CPU)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DSTEREO3D_DEPTH_ENABLE_NCNN=OFF
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure -V
