@@ -59,6 +59,79 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure -V
 
+  windows-ucrt64-ncnn:
+    name: Windows (MSYS2 UCRT64 ncnn-Vulkan)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Setup MSYS2 (UCRT64)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ucrt64
+          update: true
+          cache: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache static ncnn (Vulkan/SimpleVK)
+        id: cache-ncnn
+        uses: actions/cache@v4
+        with:
+          path: .ncnn-install
+          key: ncnn-20261020-ucrt64-simplevk-noomp-v1
+
+      - name: Build static ncnn (Vulkan/SimpleVK)
+        if: steps.cache-ncnn.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          TEMP_U=$(cygpath -u "$RUNNER_TEMP")
+          mkdir -p "$TEMP_U/ncnn-src"
+          curl -fsSL -o "$TEMP_U/ncnn.zip" \
+            https://github.com/Tencent/ncnn/releases/download/20261020/ncnn-20261020-full-source.zip
+          (cd "$TEMP_U/ncnn-src" && cmake -E tar xf "$TEMP_U/ncnn.zip")
+          NCNN_SRC=$(find "$TEMP_U/ncnn-src" -maxdepth 2 -name CMakeLists.txt -exec dirname {} \; | head -n1)
+          cmake -G Ninja -S "$NCNN_SRC" -B "$TEMP_U/ncnn-build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$(pwd)/.ncnn-install" \
+            -DNCNN_SHARED_LIB=OFF \
+            -DNCNN_VULKAN=ON \
+            -DNCNN_SIMPLEVK=ON \
+            -DNCNN_SYSTEM_GLSLANG=OFF \
+            -DNCNN_OPENMP=OFF \
+            -DNCNN_THREADS=ON \
+            -DNCNN_BUILD_TOOLS=OFF \
+            -DNCNN_BUILD_EXAMPLES=OFF \
+            -DNCNN_BUILD_BENCHMARK=OFF \
+            -DNCNN_BUILD_TESTS=OFF \
+            -DNCNN_INSTALL_SDK=ON
+          cmake --build "$TEMP_U/ncnn-build" --target install -j
+
+      - name: Configure
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          cmake -B build-win-ncnn -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$(pwd)/.ncnn-install" \
+            -DCMAKE_EXE_LINKER_FLAGS="-static" \
+            -DSTEREO3D_DEPTH_ENABLE_NCNN=ON \
+            -DSTEREO3D_DEPTH_BUILD_TESTS=ON | tee cmake-configure.log
+          grep -q "enabling ncnn Vulkan backend" cmake-configure.log
+
+      - name: Build
+        shell: msys2 {0}
+        run: cmake --build build-win-ncnn -j
+
+      - name: Test
+        shell: msys2 {0}
+        run: ctest --test-dir build-win-ncnn --output-on-failure -V
+
   windows-msvc:
     name: Windows (MSVC heuristic-CPU)
     runs-on: windows-latest

@@ -164,6 +164,19 @@ std::string find_depth_model_param(const std::string &configured_dir) {
     candidates.emplace_back("/usr/share/stereo3d-depth/models");
     candidates.emplace_back("/usr/share/vibepollo/models");
     candidates.emplace_back("/var/lib/vibepollo/models");
+#ifdef _WIN32
+    if (const char *local_app = std::getenv("LOCALAPPDATA");
+        local_app != nullptr && local_app[0] != '\0') {
+        candidates.emplace_back(fs::path(local_app) / "Vibepollo/models");
+        candidates.emplace_back(fs::path(local_app) / "stereo3d-depth/models");
+    }
+    if (const char *prog_data = std::getenv("PROGRAMDATA");
+        prog_data != nullptr && prog_data[0] != '\0') {
+        candidates.emplace_back(fs::path(prog_data) / "Vibepollo/models");
+    }
+    candidates.emplace_back("assets/models/stereo3d");
+    candidates.emplace_back("assets/models");
+#endif
     candidates.emplace_back("models");
     candidates.emplace_back("../models");
 
