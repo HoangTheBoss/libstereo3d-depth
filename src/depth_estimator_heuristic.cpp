@@ -4,7 +4,18 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <string_view>
 #include <vector>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace stereo3d::detail {
 
@@ -165,6 +176,32 @@ std::string find_depth_model_param(const std::string &configured_dir) {
     candidates.emplace_back("/usr/share/vibepollo/models");
     candidates.emplace_back("/var/lib/vibepollo/models");
 #ifdef _WIN32
+    {
+        std::wstring exe_buf(1024, L'\0');
+        DWORD len = 0;
+        while (true) {
+            len = GetModuleFileNameW(
+                nullptr, exe_buf.data(), static_cast<DWORD>(exe_buf.size()));
+            if (len == 0 || len < exe_buf.size()) {
+                break;
+            }
+            if (exe_buf.size() >= 32768) {
+                len = 0;
+                break;
+            }
+            exe_buf.resize(exe_buf.size() * 2, L'\0');
+        }
+        if (len > 0) {
+            const fs::path exe_dir =
+                fs::path(std::wstring_view(exe_buf.data(), len)).parent_path();
+            if (!exe_dir.empty()) {
+                candidates.emplace_back(exe_dir / "assets" / "models" /
+                                        "stereo3d");
+                candidates.emplace_back(exe_dir / "assets" / "models");
+                candidates.emplace_back(exe_dir / "models");
+            }
+        }
+    }
     if (const char *local_app = std::getenv("LOCALAPPDATA");
         local_app != nullptr && local_app[0] != '\0') {
         candidates.emplace_back(fs::path(local_app) / "Vibepollo/models");

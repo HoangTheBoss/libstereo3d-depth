@@ -68,15 +68,20 @@ class NcnnVulkanDepthEstimator : public IDepthEstimator {
         net_.opt.blob_allocator = &blob_pool_;
         net_.opt.workspace_allocator = &workspace_pool_;
 
-        if (want_gpu_ && ncnn::create_gpu_instance() == 0 &&
-            ncnn::get_gpu_count() > 0) {
+        if (want_gpu_ && ncnn::create_gpu_instance() == 0) {
             gpu_created_ = true;
-            net_.opt.use_vulkan_compute = true;
-            net_.opt.use_fp16_packed = true;
-            net_.opt.use_fp16_storage = true;
-            net_.opt.use_fp16_arithmetic = true;
-            net_.opt.use_cooperative_matrix = true;
-            using_vulkan_ = true;
+            if (ncnn::get_gpu_count() > 0) {
+                net_.opt.use_vulkan_compute = true;
+                net_.opt.use_fp16_packed = true;
+                net_.opt.use_fp16_storage = true;
+                net_.opt.use_fp16_arithmetic = true;
+                net_.opt.use_cooperative_matrix = true;
+                using_vulkan_ = true;
+            } else {
+                net_.opt.use_vulkan_compute = false;
+                net_.opt.num_threads = 4;
+                using_vulkan_ = false;
+            }
         } else {
             net_.opt.use_vulkan_compute = false;
             net_.opt.num_threads = 4;
