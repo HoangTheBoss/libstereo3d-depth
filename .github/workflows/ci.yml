@@ -95,7 +95,11 @@ jobs:
           curl -fsSL -o "$TEMP_U/ncnn.zip" \
             https://github.com/Tencent/ncnn/releases/download/20261020/ncnn-20261020-full-source.zip
           (cd "$TEMP_U/ncnn-src" && cmake -E tar xf "$TEMP_U/ncnn.zip")
-          NCNN_SRC=$(find "$TEMP_U/ncnn-src" -maxdepth 2 -name CMakeLists.txt -exec dirname {} \; | head -n1)
+          NCNN_SRC="$TEMP_U/ncnn-src/ncnn-20261020-full-source"
+          if [ ! -f "$NCNN_SRC/CMakeLists.txt" ]; then
+            NCNN_SRC=$(grep -l "project(ncnn)" "$TEMP_U/ncnn-src"/*/CMakeLists.txt "$TEMP_U/ncnn-src/CMakeLists.txt" 2>/dev/null | head -n1 | xargs dirname)
+          fi
+          echo "Using NCNN_SRC=$NCNN_SRC"
           cmake -G Ninja -S "$NCNN_SRC" -B "$TEMP_U/ncnn-build" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$(pwd)/.ncnn-install" \
